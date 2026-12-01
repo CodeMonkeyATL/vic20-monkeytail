@@ -1,5 +1,6 @@
 100 poke51,0:poke52,29:poke55,0:poke56,29:clr:s=7680:c=38400:dimo%(3):rem init: basic top 7424
 110 o%(0)=-22:o%(1)=1:o%(2)=22:o%(3)=-1:poke198,0:t=rnd(-ti):h=7:poke36878,h
+120 ja=37137:jb=37152:jd=37154:rem joystick: its port, right's port and that port's direction
 
 200 readk:ifk<0then300:rem charset: a code, then its 8 bytes, or minus a code to copy
 205 readt:ift<0thenfori=0to7:poke7168+k*8+i,peek(7168-t*8+i):next:goto200
@@ -14,9 +15,12 @@
 350 print"{reverse on}{right}{cyn}score {wht}0":print"{reverse on}{right}{cyn}wasd{wht}=move {cyn}rr{wht}=restart"
 370 printtab(4)"{reverse on}{cyn}m{wht}=mute {cyn}qq{wht}=quit";:gosub740
 
-400 p=230:d=1:e=1:q=228:l=0:g=0:v=0:w=400:z=ti:pokec+p,7:pokes+p,40:poke198,0:rem play: head mid-field
+400 p=230:d=1:e=1:q=228:l=0:g=0:v=0:w=24:z=ti:pokec+p,7:pokes+p,40:poke198,0:rem play: head mid-field
 405 fori=228to229:pokec+i,5:next:pokes+228,61:pokes+229,53:gosub600:rem tail tip, one body cell, a banana
-410 fori=1tow:next:geta$:ifa$=""then460:rem delay: the speed, then a key
+410 y=ti+w:ju=156:fori=0to1:t=28andpeek(ja):pokejd,127:t=t+(128andpeek(jb)):pokejd,255:rem wait w jiffies, keeping the last stick push
+412 ju=ju-(t<156)*(t-ju):i=-(ti>=y):next:geta$:ifa$<>""then430
+420 ifdand1thenj=d+((12andju)=8)*d+((12andju)=4)*(d-2)and3:goto450:rem stick
+424 j=d+((128andju)=0)*(d-1)+((16andju)=0)*(d-3)and3:goto450
 430 k=asc(a$)and127:ifk=81thenifl=81then890:rem qq quits
 435 ifk=82thenifl=82then300:rem rr restarts
 437 ifk=77thenh=7-h:poke36878,h:gosub740:rem m mutes: volume 7 or 0
@@ -50,7 +54,7 @@
 
 700 g=g+3:v=v+1:gosub600:poke214,18:print:printtab(6)"{reverse on}{wht}"v:rem eat: grow, score
 702 poke36876,230:gosub720:poke36876,240:fori=1to60:next:gosub720:poke36876,0:rem ding-ding
-705 ifv-int(v/3)*3=0thenw=w-12:ifw<150thenw=150:rem every 3rd banana: faster, to a floor
+705 ifv-int(v/3)*3=0thenw=w-.75:ifw<9thenw=9:rem every 3rd banana: faster, to a floor
 710 return
 
 720 ifhthenfori=hto0step-h/15:poke36878,i:next:poke36878,h:rem fade the volume out, then back
