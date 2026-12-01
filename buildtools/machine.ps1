@@ -7,6 +7,8 @@
 #                or a Plus/4)
 #   Basic        the BASIC dialect, for petcat (-w2 or -w3) and the tokenizer (basic-tokens.ps1): '2' for
 #                BASIC V2, '3.5' for the Plus/4's BASIC 3.5
+#   Spaces       $true when the lint allows spaces outside strings: on the Plus/4 (about 60K free) code stays
+#                readable until a tightening pass needs the bytes (the user, 2026-11-27)
 #   Shared       folder next to the repos (opt-in) that collects each build and is the emulator's drive 8
 #   Args         emulator options for a fresh start
 # drive 8 as a folder on the PC (the virtual filesystem): no true drive emulation, and the kernal traps on.
@@ -17,15 +19,15 @@ function Get-Machine([string]$name) {
     switch ($name) {
         'c64' {
             return @{ Name = 'c64'; Emulator = 'x64sc'; Port = 6511; LoadAddress = '0801'; MaxListed = 80
-                      Basic = '2'; Shared = 'sd-c64'; Args = @('-keymap', '0') + $DriveArgs }
+                      Basic = '2'; Spaces = $false; Shared = 'sd-c64'; Args = @('-keymap', '0') + $DriveArgs }
         }
         'plus4' {
             return @{ Name = 'plus4'; Emulator = 'xplus4'; Port = 6512; LoadAddress = '1001'; MaxListed = 80
-                      Basic = '3.5'; Shared = 'sd-plus4'; Args = @('-keymap', '0') + $DriveArgs }
+                      Basic = '3.5'; Spaces = $true; Shared = 'sd-plus4'; Args = @('-keymap', '0') + $DriveArgs }
         }
         default {
             return @{ Name = 'vic20'; Emulator = 'xvic'; Port = 6510; LoadAddress = '1001'; MaxListed = 88
-                      Basic = '2'; Shared = 'prgs-latest'; Args = @('-memory', 'none', '-keymap', '0') + $DriveArgs }
+                      Basic = '2'; Spaces = $false; Shared = 'prgs-latest'; Args = @('-memory', 'none', '-keymap', '0') + $DriveArgs }
         }
     }
 }

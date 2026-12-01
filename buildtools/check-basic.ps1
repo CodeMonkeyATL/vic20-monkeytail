@@ -18,6 +18,8 @@ if ($machine.Basic -eq '3.5') { Use-Basic35 }
 # (tand7 is TAN d7, fori=stop has STOP, x=pto9 has TO); returns one message per problem
 function Find-KeywordProblems($tokens, [string]$text) {
     $problems = New-Object System.Collections.Generic.List[string]
+    # spaces between tokens don't change where a statement starts (a Plus/4 program may have them)
+    $tokens = @($tokens | Where-Object { -not ($_.Type -eq 'ch' -and $_.Text -match '^ +$') })
     $atStart = $true      # the next token begins a statement
     $statement = ''       # the statement's first keyword
     $seenIf = $false
@@ -153,7 +155,7 @@ for ($n = 0; $n -lt $lines.Length; $n++) {
     # the code part: strings and rem text removed, including quoted strings among the data items
     $code = -join ($tokens | Where-Object { $_.Type -in @('kw', 'ch', 'data') } | ForEach-Object { $_.Text -replace '"[^"]*"?', '' })
     $spaces = ($code.ToCharArray() | Where-Object { $_ -eq ' ' }).Count
-    if ($spaces -gt 0) {
+    if ($spaces -gt 0 -and -not $machine.Spaces) {
         Warn $srcLine $label ("{0} space(s) outside strings" -f $spaces)
     }
 
