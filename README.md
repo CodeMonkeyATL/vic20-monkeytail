@@ -18,6 +18,7 @@ Steer the monkey to the bananas. Each one adds a point and makes the tail longer
 | Key | Action |
 |---|---|
 | `w` `a` `s` `d` | up, left, down, right (the monkey can't turn back on itself) |
+| joystick | steers too; the last push before each move counts |
 | `r` `r` | restart (`r` twice in a row), at any time |
 | `q` `q` | quit (`q` twice in a row); started from the launcher, go back to it |
 | `m` | mute; press again for sound (`UTE` turns red while muted) |

@@ -15,7 +15,7 @@ A snake game: the monkey moves on its own, the player steers, each banana makes 
 Decided 2026-11-15:
 
 - **Controls:** WASD, as in MonkeySwap.
-- **Speed:** rises as the game gets harder (corrected 2026-11-16; "fixed" was a misreading). It's set by a delay in the main loop, starting at 400 (approved by play 2026-11-15), 12 less every 3 bananas, down to 150 (2026-11-17, for now).
+- **Speed:** rises as the game gets harder (corrected 2026-11-16; "fixed" was a misreading). It's set by a wait in the main loop, starting at 24 jiffies (400 loop counts until the joystick, 2026-11-30; approved by play 2026-11-15), 0.75 less every 3 bananas, down to 9 (2026-11-17, for now).
 - **Growth:** each banana adds **3 cells**: the tail end stays put for the next 3 moves.
 - **Score:** bananas eaten. That's what the leaderboard shows.
 - **Bananas:** placed in a random cell inside the walls, picked again with `peek` until it's empty.
@@ -102,10 +102,10 @@ No arrays besides the step table `o%(0-3)` (-22, 1, 22, -1 for up, right, down, 
 
 | Lines | Routine |
 |---|---|
-| 100-110 | init: top of BASIC to 7424 (first, since its `clr` wipes variables), addresses, steps, empty the keyboard buffer |
+| 100-120 | init: top of BASIC to 7424 (first, since its `clr` wipes variables), addresses, steps, empty the keyboard buffer; the joystick's addresses (120) |
 | 200-210 | character set: reads `code, 8 bytes` groups until -1 and pokes them at 7168+code×8; a code followed by a negative number copies that code's 8 bytes instead (205), for the 4 corners that look like another (see above) |
 | 300-370 | board: colors and RAM character set on, bricks, title, score and help |
-| 400-470 | play: the monkey starts at row 10, columns 8-10 (tip, body, head) moving right; each move waits (410), reads at most one key, moves the tail end (460-462), steps the head, and ends the game on any cell that isn't blank |
+| 400-470 | play: the monkey starts at row 10, columns 8-10 (tip, body, head) moving right; each move waits (410-412) while watching the stick, reads at most one key (a key wins over the stick; the stick turns at 420-424), moves the tail end (460-462), steps the head, and ends the game on any cell that isn't blank |
 | 480-487 | game over: the time played into `z`, `GAME OVER` on the score line (row 19, column 12) and `TIME m:ss` over `WASD=MOVE` (row 20) first, then the result for the launcher (900) and the crash sound (482); the monkey turns red one cell at a time from the head to the tail end, with the up+down sound (482-486); then falls into 510 |
 | 487-520 | wait for a key pressed twice: `rr` goes back to 300 (board and a new monkey; the character set is still loaded), `qq` falls into 520; other keys are ignored. 520 puts the ROM character set and top of BASIC back; started on its own (841 = 0) it ends (525), from the launcher it loads the launcher (530-545, `meta/docs/routines.md`; `{reverse off}` first, since reverse mode from the last print would make BASIC misread the `load` line). During play, `qq` goes to 890 and `rr` to 300 (435); the redraw takes about a second |
 | 600-610 | banana: a random cell of the play area (row 3-17, column 1-20: `67+int(rnd(1)*15)*22+int(rnd(1)*20)`), picked again until it's blank, then a yellow banana; no reachability check (an open board, and the tail always moves) |
@@ -132,11 +132,13 @@ No arrays besides the step table `o%(0-3)` (-22, 1, 22, -1 for up, right, down, 
 | `g` | moves left to grow: the tail end stays put while it's above 0 |
 | `b` | the banana's screen offset |
 | `v` | the score: bananas eaten |
-| `w` | the delay between moves (the speed): 400 down to 150 |
+| `w` | the wait between moves in jiffies (the speed): 24 down to 9 |
 | `h` | the volume: 7, or 0 when muted with `m` |
-| `x`, `y` | the death walk's falling and rising pitch |
+| `x`, `y` | the death walk's falling and rising pitch; `y` is also the end of the wait between moves (`ti+w`) |
 | `z` | `ti` at the start of a game; at game over, the jiffies played |
-| `j` | the direction a key asks for |
+| `j` | the direction a key or the stick asks for |
+| `ja`, `jb`, `jd` | the joystick's addresses: 37137 (VIA 1 port A: up 4, down 8, left 16), 37152 (VIA 2 port B: right 128) and 37154 (port B's data direction) |
+| `ju` | the last stick push during the wait: `ja`'s bits 4, 8, 16 plus `jb`'s 128, 156 when nothing is pushed |
 | `k` | the key's code, `asc(a$)and127` (Shift ignored); also a character code while loading |
 | `l` | the previous key, for `qq` and `rr` |
 | `a$` | last key from `get` |
@@ -152,7 +154,8 @@ No arrays besides the step table `o%(0-3)` (-22, 1, 22, -1 for up, right, down, 
 - **Colors:** the head and bananas yellow, the body green (5) (2026-11-16: the body was yellow, then the head white).
 - **Turning red at game over (482-487):** the codes are read backwards. The cell behind the head is `p-o%(e)`; from any body cell, `int(peek/4)and3` is its `in` direction, so the cell before it is `t-o%(in)`. Each cell's color goes to red (2) after a short delay (`fori=1to20`), until the tail end `q`. The delay was 60 until a score of 35 made the walk "excruciatingly long" (the user, 2026-11-17).
 - **Crash:** a single `peek` of the next cell: anything but blank (32) ends the game, which covers the walls now and the tail later. A banana is checked first (see above).
-- **Speed:** a delay loop, `fori=1tow:next` (410). `w` starts at 400, about 2-3 moves a second; every 3rd banana takes 12 off it (705: `v-int(v/3)*3=0` means "`v` divides by 3"), down to a floor of 150, reached at 63 bananas (step 6, 2026-11-17; 8 per 3 was hardly felt by a score of 35: each move also spends about as long running its BASIC as in the delay, so a 22% shorter delay made moves only about 12% faster). Start, step, interval and floor are the user's "for now" values, and could be set by harder modes. 150 was "much too fast to start out" (the user, 2026-11-15: more like the speed after eating a lot).
+- **Joystick (2026-11-30):** VICE's numpad or a real stick on the control port. The stick is read all through the wait (410-412), about once a jiffy, and `ju` keeps the **last push** (the user's choice: up then down turns down; up then right while moving right is no turn). Read once per move instead, a push had to land at that instant. Right is on VIA 2's port B, shared with the keyboard, so its pin is switched to input (`pokejd,127`) just for the read and back at once (`pokejd,255`). At the move, only the directions that would turn the monkey are looked at: up/down while moving sideways (`dand1`), left/right while moving up or down; pushing the way it's going or straight back changes nothing, and in a diagonal the turning part wins. Each comparison is -1 or 0, so `j=d+(up)*d+(down)*(d-2)` gives 0 for up, 2 for down and `d` for neither (left/right the same with `d-1` and `d-3`); `and3` keeps `j` in 0-3 should a reading hold two opposite directions (VICE's "allow opposite directions"). A key pressed during the wait wins over the stick, and keys still queue through the buffer (the user, 2026-11-30). Fire isn't used.
+- **Speed:** the wait between moves, `y=ti+w` then the stick loop until `ti>=y` (410-412: a `for` loop run with `i=0` to go round again and `i=1` to stop, so it never searches for a line). Until the joystick it was a count, `fori=1tow:next` from 400; reading the stick makes each pass about 18 times slower (400 passes: 24 jiffies empty, 441 with the stick), so the wait became jiffies: `w` starts at 24 (what 400 counts took), about 2-3 moves a second; every 3rd banana takes 0.75 off it (12 counts before), down to 9 (150 counts), reached at 60 bananas. `ti` ticks in whole jiffies, so a speed-up shows about every 4th banana. History of the values: every 3rd banana took 12 off the count (705: `v-int(v/3)*3=0` means "`v` divides by 3"), down to a floor of 150, reached at 63 bananas (step 6, 2026-11-17; 8 per 3 was hardly felt by a score of 35: each move also spends about as long running its BASIC as in the delay, so a 22% shorter delay made moves only about 12% faster). Start, step, interval and floor are the user's "for now" values, and could be set by harder modes. 150 was "much too fast to start out" (the user, 2026-11-15: more like the speed after eating a lot).
 
 ## Sound
 
@@ -176,3 +179,4 @@ Free memory measured with `?fre(0)` after quitting, with the date and what chang
 | 2026-11-18 | 888 after quitting; **about 449 in play** | first tightening pass (lines joined, rems kept in the source) and the 4 duplicate corners copied (PRG 2697, 124 less). Same play as above. |
 | 2026-11-18 | 558 after quitting; **about 120 in play** | the launcher handoff (PRG 3027, 330 more). `tt` stays until its bytes are needed (the user, 2026-11-18). |
 | 2026-11-18 | 882 after quitting; **about 460 in play** | the `tt` test start removed for the v1 release (PRG 2703, 324 less; the variables `f`, `r`, `u` gone too) |
+| 2026-11-30 | 657 after quitting; **about 207 in play** | joystick, last push wins, the wait timed by `ti` (PRG 2928, 225 more; 4 new variables `ja`, `jb`, `jd`, `ju`: 28). Played: `w`, `d`, the crash, death walk and game over, `qq`. In play is 657 − 256 − the variables (194). main measured again the same day with the same play: 882, as above, so the joystick costs 225 bytes of program and 28 of variables, about 253 in play |
