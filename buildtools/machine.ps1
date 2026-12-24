@@ -11,6 +11,8 @@
 #                readable until a tightening pass needs the bytes (the user, 2026-11-27)
 #   Shared       folder next to the repos (opt-in) that collects each build and is the emulator's drive 8
 #   Args         emulator options for a fresh start
+#   Resources    (VIC-20 only) monitor resourceset commands sent before each autostart into a running
+#                emulator, so its RAM expansion matches the program even when xvic was started for another
 # drive 8 as a folder on the PC (the virtual filesystem): no true drive emulation, and the kernal traps on.
 # Given on every start, so the tools don't depend on settings VICE saved from an earlier session.
 $DriveArgs = @('+drive8truedrive', '-trapdevice8')
@@ -25,15 +27,33 @@ function Get-Machine([string]$name) {
             return @{ Name = 'plus4'; Emulator = 'xplus4'; Port = 6512; LoadAddress = '1001'; MaxListed = 80
                       Basic = '3.5'; Spaces = $true; Shared = 'sd-plus4'; Args = @('-keymap', '0') + $DriveArgs }
         }
+        { $_ -in 'vic20-8k', 'vic20-16k' } {
+            # RAM in block 1 (8K) or blocks 1-2 (16K) moves BASIC to $1201 and screen RAM to 4096
+            $blocks = if ($name -eq 'vic20-8k') { '1' } else { '1,2' }
+            return @{ Name = $name; Emulator = 'xvic'; Port = 6510; LoadAddress = '1201'; MaxListed = 88
+                      Basic = '2'; Spaces = $false; Shared = 'prgs-latest'
+                      Args = @('-memory', $blocks, '-keymap', '0') + $DriveArgs; Resources = Get-VicRam $blocks }
+        }
         default {
             return @{ Name = 'vic20'; Emulator = 'xvic'; Port = 6510; LoadAddress = '1001'; MaxListed = 88
-                      Basic = '2'; Spaces = $false; Shared = 'prgs-latest'; Args = @('-memory', 'none', '-keymap', '0') + $DriveArgs }
+                      Basic = '2'; Spaces = $false; Shared = 'prgs-latest'
+                      Args = @('-memory', 'none', '-keymap', '0') + $DriveArgs; Resources = Get-VicRam '' }
         }
     }
 }
 
+# xvic's RAM expansion as resourceset commands: blocks 0 (3K at $0400), 1, 2, 3 and 5 (8K each);
+# $blocks lists the ones to turn on, e.g. '1,2'
+function Get-VicRam([string]$blocks) {
+    $on = $blocks -split ',' | Where-Object { $_ }
+    return @('0', '1', '2', '3', '5') | ForEach-Object {
+        'resourceset "RAMBlock{0}" "{1}"' -f $_, [int]($on -contains $_)
+    }
+}
+
 # a source file's machine comes from its name, the same suffixes as the CI workflow: name-c64.bas is
-# a C64 program, name-plus4.bas a Plus/4 one, anything else a VIC-20 one
+# a C64 program, name-plus4.bas a Plus/4 one, name-vic20-8k.bas and name-vic20-16k.bas a VIC-20 with
+# that much RAM added, anything else an unexpanded VIC-20
 function Get-MachineForFile([string]$basFile) {
     $name = [System.IO.Path]::GetFileNameWithoutExtension($basFile)
     if ($name -match '-c64$') {
@@ -41,6 +61,9 @@ function Get-MachineForFile([string]$basFile) {
     }
     if ($name -match '-plus4$') {
         return Get-Machine 'plus4'
+    }
+    if ($name -match '-vic20-(8k|16k)$') {
+        return Get-Machine ('vic20-' + $Matches[1])
     }
     return Get-Machine 'vic20'
 }
