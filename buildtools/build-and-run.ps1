@@ -90,6 +90,12 @@ function Try-ViceAutostart([string]$prgPath) {
     # load another one from it (the launcher handoff). Other modes give drive 8 a one-file disk.
     [void](Send-ViceCommand 'resourceset "AutostartPrgMode" "0"' '\(C:')
     Start-Sleep -Milliseconds 300
+    # a VIC-20's RAM expansion, so a running xvic matches this program (autostart resets the machine
+    # afterwards, and BASIC finds the RAM then); one command per connection, like the rest
+    foreach ($resource in $machine.Resources) {
+        [void](Send-ViceCommand $resource '\(C:')
+        Start-Sleep -Milliseconds 100
+    }
     $unix = $prgPath -replace '\\', '/'
     return Send-ViceCommand "autostart `"$unix`"" 'autostarting'
 }
